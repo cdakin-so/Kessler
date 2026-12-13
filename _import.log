@@ -1,0 +1,45 @@
+VBCSCompilerPreWarmer: watching VBCSCompiler (PID 35916)
+VBCSCompilerPreWarmer: pre-warm launched (dotnet PID 14664)
+VBCSCompiler prewarm took 9.22 ms
+[Licensing::Module] Trying to connect to existing licensing client channel...
+Built from '6000.7/respin/6000.7.0f1-b7846be941b4' branch; Version is '6000.7.0f1 (ea2b73bb28cf) revision 15346547'; Using compiler version '195136248'; Build Type 'Release'
+OS: 'Windows 11  (10.0.26300) Professional' Language: 'en' Physical Memory: 32544 MB
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-chris" at "2026-12-12T12:38:22.3932132Z"
+System  architecture: x64
+Process architecture: x64
+Date: 2026-12-12T12:38:22Z
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 23792, path: "C:/Program Files/WindowsApps/UnityTechnologies.UnityHub_4.0.3.65535_x64__2vrhnee42bhxm/app/UnityLicensingClient_V1/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.19.0+4cc3dda
+  Session Id:              7ebbc5f41ad54d34899ae33b0be51479
+  Correlation Id:          1e03c725d6faab1fe506d8ecf2a0d32f
+  External correlation Id: 5606334128697249499
+  Machine Id:              Dn/YDwlyXMtkxLR686KdmxVjPl0=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-chris" (connect: 0.00s, validation: 0.00s, handshake: 0.04s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-chris-notifications" at "2026-12-12T12:38:22.4327792Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: 7972662139797-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+
+COMMAND LINE ARGUMENTS:
+C:\Program Files\Unity\Hub\Editor\6000.7.0f1\Editor\Unity.exe
+-batchmode
+-quit
+-projectPath
+C:\workspace\Unity\Kessler
+-logFile
+C:\workspace\Unity\Kessler\_import.log
+-executeMethod
+BuildBootstrapScene.Execute
+Successfully changed project path to: C:\workspace\Unity\Kessler
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.00
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Licensing Background thread has ended after 0.05s
+C:/workspace/Unity/Kessler
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 1
