@@ -9,7 +9,8 @@ namespace Kessler
     /// Player ship: rotates, thrusts (with space drag), fires projectiles with
     /// a cooldown, and can hyperspace-jump. Screen-wrap is on the shared
     /// CircularWrap component. Death and respawn are orchestrated by GameManager.
-    /// Controls: Arrows or WASD to steer/thrust, Space to fire, H for hyperspace.
+    /// Controls: A/D steer (or rotate in Cartesian, orbit in Polar), W thrust, S in
+    /// Polar changes radius, Space fires, H for hyperspace. Cursor keys reserved for menus.
     /// </summary>
     [RequireComponent(typeof(CircularWrap))]
     [RequireComponent(typeof(SpriteRenderer))]
@@ -59,11 +60,13 @@ namespace Kessler
             flame.SetActive(false);
         }
 
-        static bool Held(Key primary, Key alt)
+        static bool Held(Key primary, Key alt = Key.None)
         {
             var kb = Keyboard.current;
             if (kb == null) return false;
-            return kb[primary].isPressed || kb[alt].isPressed;
+            bool down = kb[primary].isPressed;
+            if (!down && alt != Key.None) down = kb[alt].isPressed;
+            return down;
         }
 
         static bool Down(Key primary, Key alt)
@@ -75,18 +78,10 @@ namespace Kessler
 
         void Update()
         {
-            if (Held(Key.LeftArrow, Key.A)) body.rotation += rotateSpeed * Time.deltaTime;
-            if (Held(Key.RightArrow, Key.D)) body.rotation -= rotateSpeed * Time.deltaTime;
-
-            bool thrusting = Held(Key.UpArrow, Key.W);
-            flame.SetActive(thrusting);
-            if (thrusting)
-            {
-                Vector2 dir = DirFor(body.rotation);
-                body.AddForce(dir * thrustForce);
-                if (body.linearVelocity.magnitude > maxSpeed)
-                    body.linearVelocity = body.linearVelocity.normalized * maxSpeed;
-            }
+            if (GameSettings.Movement == GameSettings.MovementMode.Polar)
+                UpdatePolar();
+            else
+                UpdateCartesian();
 
             // Reconcile the projectile counter with reality: StartNewGame
             // destroys in-flight shots without invoking their expire callbacks,
@@ -113,10 +108,61 @@ namespace Kessler
             UpdateBlink();
         }
 
+        /// <summary>Classic asteroids feel: rotate, thrust along heading, drift.</summary>
+        void UpdateCartesian()
+        {
+            if (Held(Key.A)) body.rotation += rotateSpeed * Time.deltaTime;
+            if (Held(Key.D)) body.rotation -= rotateSpeed * Time.deltaTime;
+
+            bool thrusting = Held(Key.W);
+            flame.SetActive(thrusting);
+            if (thrusting)
+            {
+                Vector2 dir = DirFor(body.rotation);
+                body.AddForce(dir * thrustForce);
+                if (body.linearVelocity.magnitude > maxSpeed)
+                    body.linearVelocity = body.linearVelocity.normalized * maxSpeed;
+            }
+        }
+
+        /// <summary>
+        /// Polar movement: left/right steer the heading around the arena center,
+        /// up/down change altitude (distance from center). Position is driven by
+        /// (radius, angle) instead of free x/y thrust.
+        /// </summary>
+        void UpdatePolar()
+        {
+            Vector2 pos = transform.position;
+            float radius = pos.magnitude;
+            float heading = Mathf.Atan2(pos.y, pos.x) * Mathf.Rad2Deg;
+
+            const float polarRotate = 90f;      // deg/sec around the center
+            const float polarRadial = 3.0f;     // world units/sec toward/away from center
+
+            bool thrusting = false;
+            if (Held(Key.A) || Held(Key.D))
+            {
+                float dir = Held(Key.A) ? 1f : -1f;
+                heading += polarRotate * dir * Time.deltaTime;
+                thrusting = true;
+            }
+            if (Held(Key.W)) { radius -= polarRadial * Time.deltaTime; thrusting = true; }
+            if (Held(Key.S)) { radius += polarRadial * Time.deltaTime; thrusting = true; }
+
+            radius = Mathf.Max(0f, radius);
+            float rad = heading * Mathf.Deg2Rad;
+            body.linearVelocity = Vector2.zero;
+            transform.position = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * radius;
+
+            // Ship nose points along travel: tangential (perpendicular to the radius).
+            body.rotation = heading + 90f;
+            flame.SetActive(thrusting);
+        }
+
         void FixedUpdate()
         {
             // Space drag: ease velocity toward zero when not thrusting.
-            if (!Held(Key.UpArrow, Key.W))
+            if (!Held(Key.W))
             {
                 float ease = 1f - drag * Time.fixedDeltaTime;
                 body.linearVelocity *= ease;
@@ -160,19 +206,25 @@ namespace Kessler
         void UpdateBlink()
         {
             if (sr == null) return;
-            if (Invulnerable)
+            if (GameSettings.GodMode)
+            {
+                // God mode overrides the blink; keep the ship solid red.
+                sr.color = new Color(1f, 0.25f, 0.25f, 1f);
+            }
+            else if (Invulnerable)
             {
                 float alpha = Mathf.PingPong(Time.time * 6f, 1f) * 0.5f + 0.5f;
                 var c = sr.color; c.a = alpha; sr.color = c;
             }
-            else if (sr.color.a != 1f)
+            else
             {
-                var c = sr.color; c.a = 1f; sr.color = c;
+                sr.color = Color.white;
             }
         }
 
         internal void Die()
         {
+            if (GameSettings.GodMode) return;
             liveProjectiles = 0;
             gameObject.SetActive(false);
             OnDeath?.Invoke();

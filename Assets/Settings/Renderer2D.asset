@@ -69,8 +69,9 @@ MonoBehaviour:
   m_Name: FisheyeLensFeature
   m_EditorClassIdentifier: Assembly-CSharp::Kessler.RenderFeatures.FisheyeLensFeature
   m_Active: 1
-  warp: 0.594
+  warp: 0.546
   diagnostic: 0
   lensRadius: 0.501
-  curvature: 1.53
+  curvature: 1.74
   diagnosticSolidRed: 0
+  lensShader: {fileID: 4800000, guid: fb5c7a656488b8c45bff678d33b26534, type: 3}

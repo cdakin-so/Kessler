@@ -19,8 +19,6 @@ namespace Kessler
         private bool circlesActive = false;
 
         [Header("Polar Grid Settings")]
-        [Tooltip("Rings every 10 degrees of dome angle (0=outer edge, 90=center) = 10 rings.")]
-        [SerializeField] int ringCount = 9;
         [SerializeField] Color gridColor = new Color(1f, 1f, 1f, 0.8f);
         [Tooltip("Ring/ray line thickness in world units.")]
         [SerializeField] float lineWidth = 0.02f;

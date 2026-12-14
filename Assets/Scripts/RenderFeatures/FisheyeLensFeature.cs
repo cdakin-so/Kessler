@@ -29,6 +29,9 @@ namespace Kessler.RenderFeatures
         [Tooltip("Diagnostic: output solid red instead of the warp to verify the pass reaches the display.")]
         [SerializeField] bool diagnosticSolidRed = true;
 
+        [Tooltip("Lens shader. Assign Kessler/FisheyeLens once; a direct reference is always packed into builds (Shader.Find alone gets stripped).")]
+        [SerializeField] Shader lensShader;
+
         // (No longer force-setting the red diagnostic on asset load; you can still
         // toggle it from the Renderer2D inspector to verify pass output if needed.)
 
@@ -60,10 +63,15 @@ namespace Kessler.RenderFeatures
 
             if (material == null)
             {
-                var shader = Shader.Find("Kessler/FisheyeLens");
+                // Prefer the serialized reference: direct references are never
+                // stripped from builds. Shader.Find only works where the shader
+                // happens to be loaded (editor, or once another material uses it).
+                var shader = lensShader != null
+                    ? lensShader
+                    : Shader.Find("Kessler/FisheyeLens");
                 if (shader == null)
                 {
-                    Debug.LogError("FisheyeLens shader not found - feature disabled.");
+                    Debug.LogError("FisheyeLens shader not assigned (and Shader.Find failed) - feature disabled. Assign 'Kessler/FisheyeLens' in the Renderer2D inspector.");
                     return;
                 }
                 material = new Material(shader) { name = "Kessler FisheyeLens (runtime)" };

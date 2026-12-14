@@ -42,15 +42,37 @@ public class GameManager : MonoBehaviour
         public int Score { get; private set; }
         public int Lives { get; private set; }
 
-        public enum GameState { Menu, Playing, GameOver }
+        public enum GameState { Menu, Settings, Playing, GameOver }
         public GameState State { get; private set; } = GameState.Menu;
 
         private PlayerShip player;
         private WorldBounds bounds;
         private TextMesh scoreText;
         private TextMesh messageText;
+        private TextMesh menuText;
+        private int menuSelection;         // index within the current menu
+        private GameState previousState;   // where Settings exits back to
+        private int settingsSelection;     // index within the settings submenu
+        private string[] menuItems = { "Start Game", "Settings", "Exit" };
+        private string[] settingsItems = { "Co-ordinates", "Asteroids" };
+        private int coordinateChoice;      // 0 = Cartesian, 1 = Polar
+        private int asteroidChoice;        // 0 = Passthrough, 1 = Collision
         private int waveNumber;
         private float nextUfoCheck;
+
+        static bool UpPressed()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return false;
+            return kb.upArrowKey.wasPressedThisFrame;
+        }
+
+        static bool DownPressed()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return false;
+            return kb.downArrowKey.wasPressedThisFrame;
+        }
 
         void Awake()
         {
@@ -79,7 +101,9 @@ public class GameManager : MonoBehaviour
             PlayerShip.OnDeath += HandlePlayerDeath;
 
             State = GameState.Menu;
-            messageText.text = "Kessler\n\nPress ENTER to launch";
+            menuSelection = 0;
+            messageText.text = string.Empty;
+            RenderMainMenu();
         }
 
         static bool EnterPressed()
@@ -91,22 +115,145 @@ public class GameManager : MonoBehaviour
 
         void Update()
         {
+            // Hidden god-mode toggle; color handled by PlayerShip.UpdateBlink.
+            if (Keyboard.current != null && Keyboard.current.digit0Key.wasPressedThisFrame)
+            {
+                GameSettings.GodMode = !GameSettings.GodMode;
+                Debug.Log($"[Kessler] God mode {(GameSettings.GodMode ? "ON" : "OFF")}");
+            }
+
             switch (State)
             {
                 case GameState.Menu:
-                    if (EnterPressed())
-                        StartNewGame();
+                    UpdateMainMenu();
+                    break;
+
+                case GameState.Settings:
+                    UpdateSettingsMenu();
                     break;
 
                 case GameState.Playing:
+                    if (menuText != null && menuText.text.Length > 0) menuText.text = string.Empty;
                     UpdatePlaying();
                     break;
 
                 case GameState.GameOver:
-                    if (EnterPressed())
-                        StartNewGame();
+                    UpdateGameOverMenu();
                     break;
             }
+        }
+
+        void UpdateMainMenu()
+        {
+            if (DownPressed()) menuSelection = (menuSelection + 1) % menuItems.Length;
+            if (UpPressed()) menuSelection = (menuSelection - 1 + menuItems.Length) % menuItems.Length;
+
+            if (EnterPressed())
+            {
+                if (menuSelection == 0) StartNewGame();
+                else if (menuSelection == 1) { State = GameState.Settings; settingsSelection = 0; RenderSettingsMenu(); }
+                else Application.Quit();
+            }
+
+            RenderMainMenu();
+        }
+        void UpdateGameOverMenu()
+        {
+            if (DownPressed()) menuSelection = (menuSelection + 1) % menuItems.Length;
+            if (UpPressed()) menuSelection = (menuSelection - 1 + menuItems.Length) % menuItems.Length;
+
+            if (EnterPressed())
+            {
+                if (menuSelection == 0) StartNewGame();
+                else if (menuSelection == 1) { previousState = State; State = GameState.Settings; settingsSelection = 0; RenderSettingsMenu(); }
+                else Application.Quit();
+            }
+
+            RenderMainMenu(keepMessage: true);
+        }
+
+        // keepMessage: at GameOver, keep the GAME OVER / score text above the menu.
+        void RenderMainMenu(bool keepMessage = false)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (!keepMessage) sb.Append("KESSLER\n\n");
+            for (int i = 0; i < menuItems.Length; i++)
+            {
+                sb.Append(i == menuSelection ? "> " : "  ");
+                sb.Append(menuItems[i]);
+                sb.Append('\n');
+            }
+            menuText.text = sb.ToString();
+            if (!keepMessage) messageText.text = string.Empty;
+        }
+
+        void UpdateSettingsMenu()
+        {
+            if (DownPressed()) settingsSelection = (settingsSelection + 1) % settingsItems.Length;
+            if (UpPressed()) settingsSelection = (settingsSelection - 1 + settingsItems.Length) % settingsItems.Length;
+
+            if (EscPressed() || kbBackspace())
+            {
+                if (previousState == GameState.GameOver)
+                {
+                    State = GameState.GameOver; menuSelection = 0;
+                    RenderMainMenu(keepMessage: true);
+                }
+                else
+                {
+                    State = GameState.Menu; menuSelection = 1;
+                    RenderMainMenu(); // restores KESSLER title + menu
+                }
+                return;
+            }
+
+            if (EnterPressed())
+            {
+                if (settingsSelection == 0)
+                {
+                    // Cycle Cartesian -> Polar -> Cartesian.
+                    coordinateChoice = (coordinateChoice + 1) % 2;
+                    GameSettings.Movement = coordinateChoice == 0
+                        ? GameSettings.MovementMode.Cartesian
+                        : GameSettings.MovementMode.Polar;
+                }
+                else
+                {
+                    // Cycle Passthrough -> Collision -> Passthrough.
+                    asteroidChoice = (asteroidChoice + 1) % 2;
+                    GameSettings.Asteroids = asteroidChoice == 0
+                        ? GameSettings.AsteroidMode.Passthrough
+                        : GameSettings.AsteroidMode.Collision;
+                }
+            }
+
+            RenderSettingsMenu();
+        }
+
+        static bool kbBackspace()
+        {
+            var kb = Keyboard.current;
+            return kb != null && kb.backspaceKey.wasPressedThisFrame;
+        }
+
+        static bool EscPressed()
+        {
+            var kb = Keyboard.current;
+            return kb != null && kb.escapeKey.wasPressedThisFrame;
+        }
+
+        void RenderSettingsMenu()
+        {
+            string coord = coordinateChoice == 0 ? "Cartesian" : "Polar";
+            string ast = asteroidChoice == 0 ? "Passthrough" : "Collision";
+            var sb = new System.Text.StringBuilder("SETTINGS\n\n");
+            sb.Append(settingsSelection == 0 ? "> " : "  ");
+            sb.Append($"Co-ordinates: {coord}\n");
+            sb.Append(settingsSelection == 1 ? "> " : "  ");
+            sb.Append($"Asteroids: {ast}\n");
+            sb.Append("\nENTER to change, BACKSPACE to go back");
+            menuText.text = sb.ToString();
+            messageText.text = string.Empty;
         }
 
         private bool waveSpawnInFlight;
@@ -143,6 +290,7 @@ public class GameManager : MonoBehaviour
             waveNumber = 1;
             State = GameState.Playing;
             messageText.text = string.Empty;
+            menuText.text = string.Empty; // hide menu during gameplay
 
             // Clear live actors WITHOUT touching the runtime prefabs themselves:
             // instantiating a destroyed prefab causes MissingReferenceException.
@@ -379,8 +527,13 @@ public class GameManager : MonoBehaviour
             // "SCORE xxx   LIVES n" as one centered string along the bottom.
             scoreText = MakeTextMesh(hud.transform, "Score", 2.5f, TextAnchor.MiddleCenter,
                                      new Vector2(0f, -0.82f));
-            messageText = MakeTextMesh(hud.transform, "Message", 2.0f, TextAnchor.MiddleCenter);
+            // GAME OVER / score text sits a little below center.
+            messageText = MakeTextMesh(hud.transform, "Message", 2.0f, TextAnchor.MiddleCenter,
+                                       new Vector2(0f, -0.15f));
             messageText.text = string.Empty;
+            // Menu lines render slightly above center so the score line stays clear.
+            menuText = MakeTextMesh(hud.transform, "Menu", 2.0f, TextAnchor.MiddleCenter,
+                                    new Vector2(0f, -0.4f));
         }
 
         static Font uiFont;
@@ -466,7 +619,10 @@ public class GameManager : MonoBehaviour
             if (Lives <= 0)
             {
                 State = GameState.GameOver;
-                messageText.text = $"GAME OVER\n\nSCORE {Score:D6}\n\nPress ENTER to restart";
+                // Show score, then menu above it (no "Press ENTER" prompt).
+                messageText.text = $"GAME OVER\n\nSCORE {Score:D6}";
+                menuSelection = 0;
+                RenderMainMenu(keepMessage: true); // menu appears above the GAME OVER score
             }
             else
             {
